@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Call Break Trainer — Nepali Rules Simulator</title>
+<meta name="description" content="Visual Nepali Call Break simulator and professional trainer: card counting, master tracking, call-breaking coach, memory quizzes.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">♠</div>
+    <div>
+      <h1>Call Break Trainer</h1>
+      <p>Nepali rules · Spades trump · Count. Break the call. Win cheap.</p>
+    </div>
+  </div>
+  <div class="controls" aria-label="Game controls">
+    <label>Difficulty
+      <select id="difficulty">
+        <option value="casual">Casual</option>
+        <option value="sharp" selected>Sharp</option>
+        <option value="professional">Professional</option>
+      </select>
+    </label>
+    <label>Rules
+      <select id="rulesMode">
+        <option value="nepali" selected>Nepali must-win</option>
+        <option value="standard">Standard follow-suit</option>
+      </select>
+    </label>
+    <label>AI speed
+      <select id="speed">
+        <option value="1400">Relaxed</option>
+        <option value="800" selected>Normal</option>
+        <option value="350">Fast</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="showCounters" checked> Counters</label>
+    <label class="check"><input type="checkbox" id="showCoach" checked> Coach</label>
+    <button id="newMatchBtn" class="btn primary" type="button">New match</button>
+  </div>
+</header>
+
+<div id="ruleBanner" class="rule-banner" role="note"></div>
+
+<main class="layout">
+  <section class="table-wrap" aria-label="Card table">
+    <div class="score-strip" id="scoreStrip"></div>
+
+    <div class="table" id="table">
+      <div class="seat seat-top" id="seat-2"></div>
+      <div class="seat seat-left" id="seat-1"></div>
+      <div class="seat seat-right" id="seat-3"></div>
+
+      <div class="trick-area" id="trickArea" aria-live="polite">
+        <div class="trick-slot slot-top" data-slot="2"></div>
+        <div class="trick-slot slot-left" data-slot="1"></div>
+        <div class="trick-center" id="trickCenter">♠</div>
+        <div class="trick-slot slot-right" data-slot="3"></div>
+        <div class="trick-slot slot-bottom" data-slot="0"></div>
+      </div>
+
+      <div class="seat seat-bottom" id="seat-0"></div>
+    </div>
+
+    <div id="statusBar" class="status-bar" aria-live="polite"></div>
+
+    <div id="bidPanel" class="panel bid-panel hidden">
+      <h2>Your call</h2>
+      <p id="bidAdvice" class="advice"></p>
+      <div id="bidButtons" class="bid-buttons"></div>
+    </div>
+
+    <div class="hand-zone">
+      <div class="hand-head">
+        <h2>Your hand <span id="handCount" class="muted"></span></h2>
+        <div class="hand-actions">
+          <button id="hintBtn" class="btn" type="button">💡 Coach hint</button>
+          <button id="quizBtn" class="btn" type="button">🧠 Memory quiz</button>
+        </div>
+      </div>
+      <div id="myHand" class="my-hand" aria-label="Your cards"></div>
+      <p id="feedback" class="feedback" aria-live="polite"></p>
+      <div id="coachBox" class="coach-box hidden" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <aside class="sidebar" aria-label="Trainer panels">
+    <section class="panel" id="countPanel">
+      <h2>🔢 Counting dashboard <span class="muted">(13 − played − mine = unseen)</span></h2>
+      <div id="countTable"></div>
+      <p class="method"><strong>The method:</strong> count spades down first, every trick. Then walk the
+      master ladder A→K→Q→J… in each suit: the first rung not yet played is the boss.
+      Unseen = 13 − played − cards in your hand. If unseen hits 0, that suit is finished —
+      nobody can follow it again.</p>
+    </section>
+
+    <section class="panel" id="pressurePanel">
+      <h2>🎯 Call pressure — who must be broken?</h2>
+      <div id="pressureTable"></div>
+    </section>
+
+    <section class="panel" id="voidPanel">
+      <h2>🕳️ Void &amp; inference tracker</h2>
+      <div id="voidTable"></div>
+      <p class="muted small">A player who fails to follow suit is void there. Lead that suit and they must trump (Nepali rule) — or avoid feeding their trump when your master is at stake.</p>
+    </section>
+
+    <section class="panel hidden" id="quizPanel">
+      <h2>🧠 Memory quiz <span id="quizScore" class="muted"></span></h2>
+      <p class="muted small">Counters are hidden while you answer — from memory only, like a real table.</p>
+      <p id="quizQuestion" class="quiz-q"></p>
+      <div id="quizOptions" class="quiz-options"></div>
+      <p id="quizFeedback" class="feedback" aria-live="polite"></p>
+      <button id="quizNextBtn" class="btn hidden" type="button">Next question</button>
+      <button id="quizCloseBtn" class="btn ghost" type="button">Close quiz</button>
+    </section>
+
+    <section class="panel">
+      <h2>📜 Trick log &amp; review</h2>
+      <ol id="logList" class="log-list" reversed></ol>
+    </section>
+
+    <section class="panel guide">
+      <h2>🏆 Professional principles</h2>
+      <details open>
+        <summary>The counting system (learn this first)</summary>
+        <ol>
+          <li><strong>Trumps first, always.</strong> 13 spades. After every trick update: played → unseen. Know the master spade at all times.</li>
+          <li><strong>Master ladder.</strong> In each suit track A, then K, then Q… The highest unplayed card is boss; if you hold it, that suit is a certain trick (unless trumped).</li>
+          <li><strong>13 − played − mine = unseen.</strong> That is how many of the suit opponents still hold. When it reaches 0, leading the suit forces trumps/discards.</li>
+          <li><strong>Void flags.</strong> Anyone who doesn't follow suit is void. Remember who — it predicts trumps before they happen.</li>
+          <li><strong>Endgame arithmetic.</strong> With 4 tricks left, count exactly: who needs what, which masters and trumps remain. No guessing.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Break the call</summary>
+        <p>It is called <em>Call Break</em> for a reason. A rival who needs 1 more trick late is the
+        target: win the trick they were about to take, lead your masters to starve them, and never
+        duck a trick into their hands. Breaking a call of 5 swings 10 points (+5 vs −5) — worth
+        spending a trump or master.</p>
+      </details>
+      <details>
+        <summary>Win cheap, lose cheaper</summary>
+        <p>Under must-win rules you often <em>must</em> beat the current card — so beat it with the
+        cheapest card that does the job. Over-trumping with K♠ when 4♠ wins is the classic leak.
+        When you cannot win, throw your lowest, least useful card — ideally creating a void.</p>
+      </details>
+      <details>
+        <summary>Trump control &amp; voids</summary>
+        <p>Small trumps are for ruffing voids; high trumps are control. Create voids early by leading
+        singletons, then trump that suit's leads. If you hold 5+ spades, consider leading trump to
+        drain opponents and make your side-suit masters safe.</p>
+      </details>
+      <details>
+        <summary>Bidding honestly</summary>
+        <p>Count sure tricks (aces, guarded kings, high trumps), add ~0.4 per small trump and for
+        voids, then call that number. Over-calling by 1 costs your whole call; under-calling costs
+        only 0.1 per extra trick. When in doubt, call one less.</p>
+      </details>
+    </section>
+  </aside>
+</main>
+
+<div id="roundModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="roundModalTitle">
+  <div class="modal-card">
+    <h2 id="roundModalTitle"></h2>
+    <div id="roundModalBody"></div>
+    <button id="roundModalBtn" class="btn primary" type="button">Next round</button>
+  </div>
+</div>
+
+<footer class="footer">Dependency-free static app — works offline and on GitHub Pages. Spades are always trump.</footer>
+
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
