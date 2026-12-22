@@ -14,6 +14,7 @@
     return {
       difficulty: $('difficulty').value, mode: $('rulesMode').value,
       speed: Number($('speed').value), counters: $('showCounters').checked, coach: $('showCoach').checked,
+      professional: $('showProfessional').checked,
     };
   }
   function applySettings(s) {
@@ -21,6 +22,7 @@
     $('difficulty').value = s.difficulty || 'sharp'; $('rulesMode').value = s.mode || 'nepali';
     $('speed').value = String(s.speed || 800); $('showCounters').checked = s.counters !== false;
     $('showCoach').checked = s.coach !== false;
+    $('showProfessional').checked = s.professional !== false; // old saves: pro rules on
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ settings: settings(), state: S })); } catch (e) { /* private mode */ }
@@ -34,7 +36,7 @@
     timer = setTimeout(() => { if (token === timerToken) fn(); }, ms);
   }
   function aiState() {
-    return { hands: S.hands, players: S.players, trick: S.trick, played: S.played, plays: S.plays, mode: settings().mode };
+    return { hands: S.hands, players: S.players, trick: S.trick, played: S.played, plays: S.plays, mode: settings().mode, professional: settings().professional };
   }
   function tricksRemaining() {
     const completed = (S.plays.length - S.trick.length) / 4;
@@ -204,7 +206,7 @@
     if (!mine) return;
     const ev = E.evaluateHand(S.hands[0]);
     $('bidAdvice').innerHTML = cfg.coach
-      ? `💡 Coach: expected <strong>~${ev.expected}</strong> tricks → call <strong>${ev.suggested}</strong> (sensible range ${ev.low}–${ev.high}). ${esc(ev.reasons.join('; '))}. Remember: failing costs your whole call, extra tricks pay only +0.1 — when torn, call one less.`
+      ? `💡 Coach: expected <strong>~${ev.expected}</strong> tricks → call <strong>${ev.suggested}</strong> (sensible range ${ev.low}–${ev.high}). ${esc(ev.reasons.join('; '))}. Rule 19: call the floor, not the ceiling — failing costs your whole call, extra tricks pay only +0.1.`
       : 'Coach is off — count your sure tricks, high trumps and voids, then call.';
     $('bidButtons').innerHTML = Array.from({ length: 13 }, (_, i) => i + 1)
       .map(n => `<button type="button" class="bid-btn ${cfg.coach && n === ev.suggested ? 'suggested' : ''}" data-call="${n}" title="${cfg.coach && n === ev.suggested ? 'Coach suggestion' : ''}">${n}</button>`).join('');
@@ -233,7 +235,8 @@
     }));
   }
   function renderPanels(cfg) {
-    ['countPanel', 'pressurePanel', 'voidPanel'].forEach(id => $(id).classList.toggle('hidden', !cfg.counters));
+    ['countPanel', 'pressurePanel', 'voidPanel', 'tableTotalPanel'].forEach(id => $(id).classList.toggle('hidden', !cfg.counters));
+    renderTableTotalEndgame(cfg);
     if (!cfg.counters) return;
     const stats = E.suitStats(S.played, S.hands[0]);
     $('countTable').innerHTML = `<table class="data"><thead><tr><th>Suit</th><th>Played</th><th>Mine</th><th>Unseen</th><th>Master left</th><th>Played cards</th></tr></thead><tbody>${
@@ -264,6 +267,52 @@
           <td>${v.length ? v.map(s => `<span class="badge void">${E.SUIT_SYMBOL[s]} ${E.SUIT_NAME[s]}</span>`).join(' ') : '<span class="muted">nothing proven yet</span>'}</td>
           <td>${voids[i].S ? '<span class="badge safe">void — no trump!</span>' : `unknown (≤${stats.S.unseenCount} unseen)`}</td></tr>`;
       }).join('')}</tbody></table>`;
+  }
+
+
+  function renderTableTotalEndgame(cfg) {
+    const remaining = tricksRemaining();
+    const table = E.tableTotal(S.players, remaining);
+    const victimName = table.victim != null ? NAMES[table.victim] : '—';
+    const leaderName = table.leader != null ? NAMES[table.leader] : '—';
+    $('tableTotalBody').innerHTML = table.allCalled
+      ? `<p class="method"><strong>Calls total ${table.total}</strong> for 13 tricks
+         <span class="badge ${table.state === 'over' ? 'danger' : 'safe'}">${table.state === 'over' ? `${table.excess} too many — someone must break` : table.state === 'under' ? `${-table.excess} spare trick(s)` : 'exactly spoken for'}</span></p>
+         <p class="method">${esc(table.note)}</p>
+         <p class="method">🎯 Likely victim: <strong>${victimName}</strong> · Round leader to attack once safe (Rule 16): <strong>${leaderName}</strong></p>`
+      : `<p class="method">Calls so far total <strong>${table.total}</strong>. Once everyone has called,
+         compare with 13: over means someone must break (find the victim), under means spare tricks.</p>`;
+    const eg = E.endgameAnalysis(S.players, S.played, S.hands[0], S.plays, remaining);
+    const showEg = cfg.counters && eg.isEndgame && S.phase === 'playing';
+    $('endgamePanel').classList.toggle('hidden', !showEg);
+    if (showEg) {
+      const voids = eg.voids;
+      $('endgameBody').innerHTML =
+        `<p class="method"><strong>${eg.tricksRemaining} tricks left</strong> · ${eg.trumpsUnseen} spades unseen ·
+         masters left: ${E.SUITS.map(su => eg.masters[su] ? E.cardName(eg.masters[su]) : '—').join(' · ')}</p>
+         <ul class="endgame-lines">${eg.pressure.map((p, i) => {
+           const v = E.SUITS.filter(su => voids[i][su]);
+           let line;
+           if (p.broken) line = '💥 BROKEN — feed them tricks to starve the target (Rule 17)';
+           else if (p.made) line = '✅ made — hunt the leader (Rule 16)';
+           else if (p.mustWinEvery) line = `must win EVERY trick — taking any one breaks ${NAMES[i]}`;
+           else if (p.needed === 1) line = `needs exactly 1 of ${eg.tricksRemaining} — deny every trick`;
+           else line = `needs ${p.needed} of ${eg.tricksRemaining} (slack ${p.slack})`;
+           return `<li><strong>${NAMES[i]}</strong>: ${line}${v.length ? ` · void: ${v.map(su => E.SUIT_SYMBOL[su]).join(' ')}` : ''}</li>`;
+         }).join('')}</ul>`;
+    }
+  }
+
+  function renderStrategyGuide() {
+    const groups = [];
+    for (const r of E.STRATEGIES) {
+      let g = groups.find(x => x.name === r.group);
+      if (!g) { g = { name: r.group, rules: [] }; groups.push(g); }
+      g.rules.push(r);
+    }
+    $('strategyGuide').innerHTML = groups.map(g =>
+      `<h3 class="guide-group">${esc(g.name)}</h3><ol class="strategy-list">${g.rules.map(r =>
+        `<li value="${r.n}"><strong>Rule ${r.n}: ${esc(r.title)}.</strong> ${esc(r.text)}</li>`).join('')}</ol>`).join('');
   }
 
   /* ---------------- Coach hint ---------------- */
@@ -352,7 +401,7 @@
   });
 
   /* ---------------- Controls / boot ---------------- */
-  ['difficulty', 'rulesMode', 'speed', 'showCounters', 'showCoach'].forEach(id =>
+  ['difficulty', 'rulesMode', 'speed', 'showCounters', 'showCoach', 'showProfessional'].forEach(id =>
     $(id).addEventListener('change', () => { render(); save(); }));
   $('newMatchBtn').addEventListener('click', newMatch);
   $('roundModalBtn').addEventListener('click', () => {
@@ -360,6 +409,7 @@
     S.round++; S.dealer = (S.dealer + 1) % 4; startRound();
   });
 
+  renderStrategyGuide();
   const saved = load();
   if (saved && saved.state && saved.state.hands && saved.state.phase !== 'matchEnd') {
     applySettings(saved.settings); S = saved.state;

@@ -119,3 +119,9 @@ body.quiz-active #countPanel,body.quiz-active #voidPanel,body.quiz-active #press
 .modal-card{background:#fff;border-radius:20px;padding:26px;max-width:560px;width:100%;box-shadow:var(--shadow)}
 .modal-card h2{margin-bottom:14px}
 .footer{text-align:center;color:#bbf7d0;padding:18px;font-size:13px}
+
+.guide-group{margin:14px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.strategy-list{margin:0;padding-left:22px}
+.strategy-list li{margin-bottom:6px;line-height:1.5;font-size:14.5px}
+.endgame-lines{margin:6px 0;padding-left:20px;line-height:1.6;font-size:14.5px}
+body.quiz-active #tableTotalPanel,body.quiz-active #endgamePanel{filter:blur(7px);pointer-events:none}

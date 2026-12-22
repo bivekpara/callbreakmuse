@@ -39,6 +39,7 @@
     </label>
     <label class="check"><input type="checkbox" id="showCounters" checked> Counters</label>
     <label class="check"><input type="checkbox" id="showCoach" checked> Coach</label>
+    <label class="check" title="20 professional ground rules in AI, coach and grading"><input type="checkbox" id="showProfessional" checked> Pro rules</label>
     <button id="newMatchBtn" class="btn primary" type="button">New match</button>
   </div>
 </header>
@@ -95,6 +96,16 @@
       master ladder A→K→Q→J… in each suit: the first rung not yet played is the boss.
       Unseen = 13 − played − cards in your hand. If unseen hits 0, that suit is finished —
       nobody can follow it again.</p>
+    </section>
+
+    <section class="panel" id="tableTotalPanel">
+      <h2>🧮 Rule 18 — Read the table total</h2>
+      <div id="tableTotalBody"></div>
+    </section>
+
+    <section class="panel hidden" id="endgamePanel">
+      <h2>🏁 Rule 20 — Endgame exact count</h2>
+      <div id="endgameBody"></div>
     </section>
 
     <section class="panel" id="pressurePanel">
@@ -154,8 +165,15 @@
         singletons, then trump that suit's leads. If you hold 5+ spades, consider leading trump to
         drain opponents and make your side-suit masters safe.</p>
       </details>
+      <details open>
+        <summary>The 20 professional ground rules</summary>
+        <p class="muted small">Not game rules — habits professionals use to break calls. With
+        <strong>Pro rules</strong> on, the AI plays by them, the coach names them, and grading
+        flags violations by number.</p>
+        <div id="strategyGuide"></div>
+      </details>
       <details>
-        <summary>Bidding honestly</summary>
+        <summary>Bidding honestly (Rule 19)</summary>
         <p>Count sure tricks (aces, guarded kings, high trumps), add ~0.4 per small trump and for
         voids, then call that number. Over-calling by 1 costs your whole call; under-calling costs
         only 0.1 per extra trick. When in doubt, call one less.</p>
